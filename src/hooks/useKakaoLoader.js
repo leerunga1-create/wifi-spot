@@ -6,12 +6,12 @@ import { useState } from 'react'
 let kakaoPromise
 const useKakaoLoader = () => {
 
-    const [ready, setReady] = useState(!!window.kakao?.maps)
+    const [ready, setReady] = useState(!!window.kakao?.maps?.LatLng)
     const [error, setError] = useState(null)
 
     useEffect(() => {
         if (window.kakao?.maps) {
-            setReady(true)
+            window.kakao.maps.load(() => setReady(true))
             return
         }
 
@@ -29,10 +29,14 @@ const useKakaoLoader = () => {
                     `script[data-kakao-sdk="true"]`
                 )
                 if (existing) {
-                    existing.addEventListener('load', resolve(window.kakao))
+
+                    existing.addEventListener('load', () => {
+                        window.kakao.maps.load(() => resolve(window.kakao))
+                    }
+                    )
 
                     existing.addEventListener('error', () => {
-                        reject(new Error('kakao sdk 로드실패'))
+                        reject(new Error('kakao sdk 로드 실패'))
                     })
                     return
                 }
@@ -43,7 +47,11 @@ const useKakaoLoader = () => {
                 script.src =
                     `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${key}&autoload=false`
 
-                script.onload = () => resolve(window.kakao)
+                script.onload = () => {
+                    window.kakao.maps.load(() =>
+                        resolve(window.kakao)
+                    )
+                }
                 script.onerror = () =>
                     reject(new Error('kakao sdk 로드 실패'))
                 document.head.appendChild(script)
