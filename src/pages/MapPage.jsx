@@ -1,6 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
-import MapView from '../components/MapView'
+import MapView, { getDirectionUrl } from '../components/MapView'
 import cultureData from '../assets/culture.json'
 import { useLocation } from 'react-router-dom'
 import { useFavoritesContext } from '../contexts/FavoritesContext'
@@ -132,6 +132,15 @@ const MapPage = () => {
                             >
                                 {isFavorite(item) ? '❤' : '♡'}
                             </span>
+                            <a
+                                href={getDirectionUrl(item)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="mt-2 inline-block rounded bg-yellow-300 px-2 py-0.5 text-xs font-semibold text-slate-900"
+                            >
+                                길찾기
+                            </a>
                         </li>
                     ))}
 
