@@ -16,6 +16,10 @@ const useKakaoLoader = () => {
         }
 
         const key = import.meta.env.VITE_KAKAO_APP_KEY
+        // 오류 확인용 코드
+        console.log('API 키 존재 여부:', Boolean(key))
+        console.log('API 키 길이:', key?.length)
+        console.log('현재 접속 주소:', window.location.origin)
 
         if (!key) {
             setError(new Error('VITE_KAKAO_APP_KEY 없음'))
@@ -66,6 +70,7 @@ const useKakaoLoader = () => {
 
 
     return { ready, error }
+
 }
 
 export default useKakaoLoader
