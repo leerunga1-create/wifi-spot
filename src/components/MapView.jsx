@@ -3,17 +3,17 @@ import useKakaoLoader from '../hooks/useKakaoLoader'
 import { useFavoritesContext } from '../contexts/FavoritesContext'
 
 export const getDirectionUrl = (spot) =>
-    `https://map.kakao.com/link/to/${encodeURIComponent(spot.name)},${spot.lat},${spot.lng}`
+    `https://map.kakao.com/link/to/${encodeURIComponent(spot.title)},${spot.lat},${spot.lot}`
 
 
 const makeInfoHtml = (spot, fav) => `
         <div class="p-2 min-w-[160px]">
                     <div class="font-semibold text-sm">
                     ${fav ? '❤' : '♡'}
-                    ${spot.name}</div>
-                    <div class="text-xs text-slate-500 mt-1">${spot.detail || '-'}</div>
-                    <div class="text-xs text-slate-500">${spot.phone || '-'}</div>
-                    <a href=${getDirectionUrl(spot)} target="_blank" rel="noreferror"  class="mt-2 inline-block rounded bg-yellow-300 px-2 py-0.5 text-xs font-semibold text-slate-900">
+                    ${spot.title}</div>
+                    <div class="text-xs text-slate-500 mt-1">${spot.place || '-'}</div>
+                    <div class="text-xs text-slate-500">${spot.inquiry || '-'}</div>
+                    <a href="${getDirectionUrl(spot)}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block rounded bg-yellow-300 px-2 py-0.5 text-xs font-semibold text-slate-900">
                     길찾기
                     </a>
                 </div>
@@ -28,13 +28,14 @@ const MapView = ({ selectedSpot, spots = [] }) => {
     const { ready, error } = useKakaoLoader()
     const openSpotRef = useRef(null)
 
+    // 1. 지도 생성
     useEffect(() => {
         if (!ready || !mapRef.current || mapInstanceRef.current) return
 
         const { kakao } = window
 
         mapInstanceRef.current = new window.kakao.maps.Map(mapRef.current, {
-            center: new kakao.maps.LatLng(37.2636, 127.0286),
+            center: new kakao.maps.LatLng(37.5665, 126.9780),
             level: 7
         })
 
@@ -45,33 +46,8 @@ const MapView = ({ selectedSpot, spots = [] }) => {
 
     }, [ready])
 
-    useEffect(() => {
 
-        if (!ready || !selectedSpot || !window.kakao?.maps || !mapInstanceRef.current) return
-
-        const map = mapInstanceRef.current
-        const { lat, lng } = selectedSpot
-
-        if (!lat || !lng) return
-
-        const position = new window.kakao.maps.LatLng(Number(lat), Number(lng))
-        map.setCenter(position)
-        map.setLevel(3)
-
-        const marker = markersRef.current.find(
-            (m) => m.spot?.name == selectedSpot.name
-        )
-
-        if (marker && infoRef.current) {
-            infoRef.current.setContent(makeInfoHtml(selectedSpot, isFavorite(selectedSpot))
-            )
-            infoRef.current.open(map, marker)
-            openSpotRef.current = selectedSpot
-        }
-
-    }, [ready, selectedSpot])
-
-
+    // 2. 문화행사 마커 생성
     useEffect(() => {
         if (!ready || !mapInstanceRef.current) return
 
@@ -81,36 +57,92 @@ const MapView = ({ selectedSpot, spots = [] }) => {
         markersRef.current = []
 
         spots.forEach((spot) => {
-            if (!spot.lat || !spot.lng) return
-            const position = new window.kakao.maps.LatLng(Number(spot.lat), Number(spot.lng))
+            if (!spot.lat || !spot.lot) return
+
+            const position = new window.kakao.maps.LatLng(
+                Number(spot.lat),
+                Number(spot.lot)
+            )
+
             const marker = new window.kakao.maps.Marker({ position, map })
 
             marker.spot = spot
             markersRef.current.push(marker)
+
             window.kakao.maps.event.addListener(marker, 'click', () => {
                 if (infoRef.current) {
-                    infoRef.current.setContent(makeInfoHtml(spot, isFavorite(spot))
+                    infoRef.current.setContent(
+                        makeInfoHtml(spot, isFavorite(spot))
                     )
+
                     infoRef.current.open(map, marker)
                     openSpotRef.current = spot
                 }
             })
         })
-    }, [ready, spots])
+    }, [ready, spots, isFavorite])
 
+
+    // 3. 목록에서 선택한 문화행사로 지도 이동
+    useEffect(() => {
+
+        if (!ready || !selectedSpot || !window.kakao?.maps || !mapInstanceRef.current) return
+
+        const map = mapInstanceRef.current
+        const { lat, lot } = selectedSpot
+
+        if (!lat || !lot) return
+
+        const position = new window.kakao.maps.LatLng(
+            Number(lat),
+            Number(lot)
+        )
+
+        map.setCenter(position)
+        map.setLevel(3)
+
+        const marker = markersRef.current.find(
+            (m) => m.spot?.title === selectedSpot.title &&
+                m.spot?.lat === selectedSpot.lat &&
+                m.spot?.lot === selectedSpot.lot
+        )
+
+        if (marker && infoRef.current) {
+            infoRef.current.setContent(
+                makeInfoHtml(selectedSpot, isFavorite(selectedSpot))
+            )
+
+            infoRef.current.open(map, marker)
+            openSpotRef.current = selectedSpot
+        }
+
+    }, [ready, selectedSpot, spots, isFavorite])
+
+
+    // 4. 즐겨찾기 변경 시 정보창 갱신
     useEffect(() => {
         if (!infoRef.current || !openSpotRef.current) return
+
         const spot = openSpotRef.current
-        infoRef.current.setContent(makeInfoHtml(spot, isFavorite(spot)))
+
+        infoRef.current.setContent(
+            makeInfoHtml(spot, isFavorite(spot))
+        )
+
     }, [isFavorite])
+
+
     return (
         <div className='relative h-full w-full'>
             <div ref={mapRef} className='h-full w-full' />
+
             {!ready && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-50 p-6 text-center">
+
                     <div className="text-sm font-semibold text-slate-700">
                         {error ? '지도를 불러오지 못했어요' : '지도를 불러오는 중....'}
                     </div>
+
                     {error && (
                         <p className="max-w-xs text-xs leading-relaxed text-slate-500">
                             {error.message} <br />
@@ -118,6 +150,7 @@ const MapView = ({ selectedSpot, spots = [] }) => {
                             카카오 맵 사용설정을 확인해 보세요
                         </p>
                     )}
+
                 </div>
             )}
         </div>
